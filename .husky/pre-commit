@@ -1,0 +1,6 @@
+
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# Chặn commit nếu có .env bị staged
+git diff --cached --name-only | grep -q '.env' && echo '❌ Không được commit file .env!' && exit 1 || exit 0
