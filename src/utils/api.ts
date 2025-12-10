@@ -1,330 +1,360 @@
-import { createClient } from '@supabase/supabase-js';
-import { projectId, publicAnonKey } from './supabase/info';
+import { createClient, type Session, type User } from "@supabase/supabase-js";
 
-// Tạo Supabase client cho frontend
-export const supabase = createClient(
-  `https://${projectId}.supabase.co`,
-  publicAnonKey
-);
+// =================
+// 1. CONFIG & SETUP
+// =================
+// Đọc env (vite)
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
-// Base URL cho API calls
-const API_BASE = `https://${projectId}.supabase.co/functions/v1/make-server-8191b256`;
+// [TỐI ƯU] Sử dụng biến môi trường cho API Backend, fallback về localhost nếu dev
+const API_BASE =
+  (import.meta.env.VITE_API_BASE as string) ||
+  (import.meta.env.VITE_API_URL as string) ||
+  "http://localhost:8787";
 
-// Utility function để gọi API với timeout và retry
-async function apiCall(endpoint: string, options: RequestInit = {}, retries = 2) {
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const session = await supabase.auth.getSession();
-      const token = session.data.session?.access_token || publicAnonKey;
-      
-      console.log(`Making API call to: ${API_BASE}${endpoint} (attempt ${attempt + 1})`);
-      
-      // Tạo AbortController để có thể hủy request
-      const controller = new AbortController();
-      const timeoutDuration = 30000 + (attempt * 10000); // 30s + 10s mỗi lần retry
-      const timeoutId = setTimeout(() => controller.abort(), timeoutDuration);
-      
-      try {
-        const response = await fetch(`${API_BASE}${endpoint}`, {
-            // THÊM TƯỜNG MINH mode: 'cors'
-            mode: 'cors',
-          ...options,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            ...options.headers,
-          },
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-        console.log(`API response status: ${response.status} ${response.statusText}`);
-
-        if (!response.ok) {
-          let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-          try {
-            const errorData = await response.json();
-            errorMessage = errorData.error || errorMessage;
-          } catch (parseError) {
-            console.error('Error parsing error response:', parseError);
-          }
-          console.error('API call failed:', errorMessage);
-          
-          // Retry on server errors (5xx) or timeout (408)
-          if ((response.status >= 500 || response.status === 408) && attempt < retries) {
-            console.log(`Retrying in ${2000 * (attempt + 1)}ms...`);
-            await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)));
-            continue;
-          }
-          
-          throw new Error(errorMessage);
-        }
-
-        const data = await response.json();
-        console.log('API call successful:', data);
-        return data;
-      } catch (fetchError) {
-        clearTimeout(timeoutId);
-        if (fetchError instanceof Error && fetchError.name === 'AbortError') {
-          if (attempt < retries) {
-            console.log(`Request timeout, retrying in ${2000 * (attempt + 1)}ms...`);
-            await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)));
-            continue;
-          }
-          throw new Error(`Yêu cầu bị timeout sau ${timeoutDuration/1000} giây`);
-        }
-        
-        // Retry on network errors
-        if (attempt < retries) {
-          console.log(`Network error, retrying in ${2000 * (attempt + 1)}ms...`);
-          await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)));
-          continue;
-        }
-        
-        throw fetchError;
-      }
-    } catch (error) {
-      if (attempt === retries) {
-        if (error instanceof Error) {
-          console.error('API call error:', error.message);
-          throw error;
-        } else {
-          console.error('Unknown API error:', error);
-          throw new Error('Lỗi kết nối không xác định');
-        }
-      }
-    }
-  }
+// Kiểm tra biến môi trường để tránh crash runtime khó hiểu
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error("⚠️ Lỗi nghiêm trọng: Thiếu VITE_SUPABASE_URL hoặc VITE_SUPABASE_ANON_KEY trong file .env");
 }
 
-// =================
-// AUTH API
-// =================
+// Tạo Supabase client
+export const supabase = createClient(
+  SUPABASE_URL as string,
+  SUPABASE_ANON_KEY as string
+);
 
+// nếu cần export thêm tên khác
+export default supabase;
+
+
+// =================
+// 2. TYPE DEFINITIONS
+// =================
+export type AuthSignInData = {
+  user: User | null;
+  session: Session | null;
+};
+
+// =================
+// 3. CORE API CALL FUNCTION
+// =================
+export const apiCall = async (
+  endpoint: string,
+  options: RequestInit = {},
+  retries = 2
+) => {
+  // Đảm bảo endpoint bắt đầu bằng /
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  
+  // URL cuối cùng
+  const url = `${API_BASE}${cleanEndpoint}`;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      // Tự động lấy Token mới nhất từ Supabase (quan trọng để xác thực với backend)
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || SUPABASE_ANON_KEY;
+
+      if (import.meta.env.DEV) {
+        console.log(`📡 Gọi API (Lần ${attempt + 1}): ${url}`);
+      }
+
+      const controller = new AbortController();
+      // Timeout: 10s cho lần đầu, tăng thêm 5s cho các lần retry
+      const timeoutDuration = 10000 + attempt * 5000; 
+      const timeoutId = setTimeout(() => controller.abort(), timeoutDuration);
+
+      try {
+        const response = await fetch(url, {
+          mode: "cors",
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`, // Gửi Token xuống Backend
+            ...options.headers,
+          },
+          signal: controller.signal,
+        });
+
+        clearTimeout(timeoutId);
+
+        // Xử lý lỗi HTTP
+        if (!response.ok) {
+          let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorData.error || errorMessage;
+          } catch {
+            // Không parse được JSON thì dùng text mặc định
+          }
+          
+          console.error(`❌ Lỗi API (${response.status}):`, errorMessage);
+
+          // Chỉ Retry nếu lỗi Server (5xx) hoặc Request Timeout (408)
+          if ((response.status >= 500 || response.status === 408) && attempt < retries) {
+            const delay = 1000 * (attempt + 1);
+            console.log(`🔄 Thử lại sau ${delay}ms...`);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            continue;
+          }
+
+          throw new Error(errorMessage);
+        }
+
+        // Thành công - Trả về JSON
+        // Lưu ý: Nếu API trả về 204 No Content, response.json() sẽ lỗi. 
+        // Cần check content-length hoặc status nếu cần.
+        // Thành công - Trả về JSON (hoặc null nếu 204 No Content)
+        if (response.status === 204) {
+          return null;
+        }
+        const text = await response.text();
+        // Nếu body rỗng trả null
+        if (!text) return null;
+        try {
+          return JSON.parse(text);
+        } catch {
+          // Nếu không parse được JSON, trả nguyên text
+          return text;
+        }
+
+      } catch (fetchError: any) {
+        clearTimeout(timeoutId);
+        
+        // Xử lý Timeout
+        if (fetchError.name === "AbortError") {
+          console.warn(`⏳ Request timeout (${timeoutDuration}ms)`);
+          if (attempt < retries) {
+             continue; // Thử lại
+          }
+          throw new Error("Kết nối đến máy chủ bị quá hạn (Timeout).");
+        }
+
+        // Xử lý lỗi mạng (Network Error / Offline)
+        if (attempt < retries) {
+          console.warn(`⚠️ Lỗi mạng, đang thử lại...`);
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          continue;
+        }
+        
+        throw fetchError;
+      }
+    } catch (error: any) {
+      if (attempt === retries) {
+        throw error; // Ném lỗi cuối cùng ra ngoài cho UI xử lý
+      }
+    }
+  }
+};
+
+// =================
+// 4. AUTH API MODULE
+// =================
+// [Đã gộp và giữ lại phiên bản đầy đủ chức năng nhất]
 export const authAPI = {
-  // Đăng ký
-  async signup(email: string, password: string, name: string) {
-    return apiCall('/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify({ email, password, name }),
-    });
-  },
+  async signup(email: string, password: string, name: string): Promise<AuthSignInData> {
+    const res = await apiCall("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({ email, password, name }),
+    });
 
-  // Đăng nhập
-  async signin(email: string, password: string) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    
-    if (error) throw new Error(error.message);
-    return data;
-  },
+    // Sau khi đăng ký thành công, nếu backend trả về session, set ngay vào client
+    if (res.session) {
+      await supabase.auth.setSession({
+        access_token: res.session.access_token,
+        refresh_token: res.session.refresh_token,
+      });
+    }
+    return { user: res.user, session: res.session };
+  },
 
-  // Đăng xuất
-  async signout() {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw new Error(error.message);
-  },
+  async signin(email: string, password: string): Promise<AuthSignInData> {
+    const res = await apiCall("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
 
-  // Lấy session hiện tại
-  async getSession() {
-    const { data: { session }, error } = await supabase.auth.getSession();
-    if (error) throw new Error(error.message);
-    return session;
-  },
+    if (res.session) {
+      await supabase.auth.setSession({
+        access_token: res.session.access_token,
+        refresh_token: res.session.refresh_token,
+      });
+    }
+    return { user: res.user, session: res.session };
+  },
 
-  // Lấy thông tin user hiện tại
-  async getUser() {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error) throw new Error(error.message);
-    return user;
-  }
+  async signout(): Promise<void> {
+    // Gọi signout của supabase client để xóa localStorage
+    await supabase.auth.signOut();
+    // Nếu backend cần xử lý gì thêm khi logout, gọi thêm apiCall ở đây
+  },
+
+  async getSession(): Promise<Session | null> {
+    const { data } = await supabase.auth.getSession();
+    return data.session;
+  },
+
+  async getUser(): Promise<User | null> {
+    const { data } = await supabase.auth.getUser();
+    return data.user;
+  },
 };
 
 // =================
-// PROGRESS API
+// 5. PROGRESS API MODULE
 // =================
-
 export const progressAPI = {
-  // Lấy tiến trình học
-  async getProgress() {
-    return apiCall('/progress');
-  },
+  async getProgress() {
+    return apiCall("/progress");
+  },
 
-  // Cập nhật tiến trình
-  async updateProgress(type: 'theory' | 'practice' | 'video', lessonId: string, completed: boolean, practiceTime?: number) {
-    return apiCall('/progress', {
-      method: 'POST',
-      body: JSON.stringify({ type, lessonId, completed, practiceTime }),
-    });
-  }
+  async updateProgress(
+    type: "theory" | "practice" | "video",
+    lessonId: string,
+    completed: boolean,
+    practiceTime?: number
+  ) {
+    return apiCall("/progress", {
+      method: "POST",
+      body: JSON.stringify({ type, lessonId, completed, practiceTime }),
+    });
+  },
 };
 
 // =================
-// FORUM API
+// 6. FORUM API MODULE
 // =================
-
 export const forumAPI = {
-  // Lấy danh sách bài viết
-  async getPosts(page = 1, limit = 10, category = 'all') {
-    return apiCall(`/forum/posts?page=${page}&limit=${limit}&category=${category}`);
-  },
+  async getPosts(page = 1, limit = 10, category = "all") {
+    return apiCall(`/forum/posts?page=${page}&limit=${limit}&category=${category}`);
+  },
 
-  // Tạo bài viết mới
-  async createPost(title: string, content: string, category = 'general') {
-    return apiCall('/forum/posts', {
-      method: 'POST',
-      body: JSON.stringify({ title, content, category }),
-    });
-  },
+  async createPost(title: string, content: string, category = "general") {
+    return apiCall("/forum/posts", {
+      method: "POST",
+      body: JSON.stringify({ title, content, category }),
+    });
+  },
 
-  // Lấy chi tiết bài viết
-  async getPost(postId: string) {
-    return apiCall(`/forum/posts/${postId}`);
-  },
+  async getPost(postId: string) {
+    return apiCall(`/forum/posts/${postId}`);
+  },
 
-  // Trả lời bài viết
-  async replyToPost(postId: string, content: string) {
-    return apiCall(`/forum/posts/${postId}/replies`, {
-      method: 'POST',
-      body: JSON.stringify({ content }),
-    });
-  }
+  async replyToPost(postId: string, content: string) {
+    return apiCall(`/forum/posts/${postId}/replies`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+  },
 };
 
 // =================
-// MEDIA API
+// 7. MEDIA API MODULE
 // =================
-
 export const mediaAPI = {
-  // Upload file
-  async uploadFile(file: File, type: 'image' | 'video' | 'audio') {
-    const session = await supabase.auth.getSession();
-    const token = session.data.session?.access_token || publicAnonKey;
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('type', type);
-    
-    const response = await fetch(`${API_BASE}/media/upload`, {
-      method: 'POST',
-      // THÊM TƯỜNG MINH mode: 'cors'
-      mode: 'cors', 
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-      body: formData,
-    });
+  async uploadFile(file: File, type: "image" | "video" | "audio") {
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token || SUPABASE_ANON_KEY;
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Upload failed');
-    }
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", type);
 
-    return response.json();
-  },
+    // Lưu ý: Upload file dùng fetch trực tiếp để gửi FormData (không qua wrapper apiCall vì Content-Type khác)
+    const response = await fetch(`${API_BASE}/media/upload`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
 
-  // Lấy URL cho media
-  async getMediaUrl(path: string) {
-    return apiCall(`/media/${encodeURIComponent(path)}`);
-  }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.message || "Upload thất bại");
+    }
+
+    return response.json();
+  },
+
+  async getMediaUrl(path: string) {
+    return apiCall(`/media/${encodeURIComponent(path)}`);
+  },
 };
 
 // =================
-// LESSONS API
+// 8. LESSONS API MODULE
 // =================
-
 export const lessonsAPI = {
-  // Lấy bài học lý thuyết
-  async getTheoryLessons() {
-    return apiCall('/lessons/theory');
-  },
+  async getTheoryLessons() {
+    return apiCall("/lessons/theory");
+  },
 
-  // Lấy dữ liệu hợp âm
-  async getChords() {
-    return apiCall('/lessons/chords');
-  },
+  async getChords() {
+    return apiCall("/lessons/chords");
+  },
 
-  // Lấy video bài học
-  async getVideoLessons() {
-    return apiCall('/lessons/videos');
-  }
+  async getVideoLessons() {
+    return apiCall("/lessons/videos");
+  },
 };
 
 // =================
-// HEALTH CHECK API
+// 9. HEALTH CHECK API
 // =================
-
 export const healthAPI = {
-  // Kiểm tra server health với logic cải thiện
-  async checkHealth(maxRetries = 2) {
-    for (let i = 0; i < maxRetries; i++) {
-      try {
-        console.log(`🔍 Health check attempt ${i + 1}/${maxRetries}`);
-        
-        const controller = new AbortController();
-        const timeoutDuration = i === 0 ? 8000 : 15000; // Lần đầu 8s, lần sau 15s
-        const timeoutId = setTimeout(() => controller.abort(), timeoutDuration);
-        
-        const startTime = Date.now();
-        const response = await fetch(`${API_BASE}/health`, {
-          signal: controller.signal,
-          // THÊM TƯỜNG MINH mode: 'cors'
-          mode: 'cors',
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-            'Cache-Control': 'no-cache',
-            'Content-Type': 'application/json'
-          }
-        });
-        
-        clearTimeout(timeoutId);
-        const responseTime = Date.now() - startTime;
-        
-        if (response.ok) {
-          const data = await response.json();
-          console.log(`✅ Server is healthy (${responseTime}ms):`, data);
-          return data;
-        } else {
-          // Nếu gặp lỗi CORS (trình duyệt chặn trước khi code này chạy), response.status sẽ là 0.
-          // Lỗi CORS CHÍNH XÁC PHẢI ĐƯỢC SỬA Ở SERVER (Supabase Function)
-          const errorText = await response.text().catch(() => 'No response body');
-          throw new Error(`HTTP ${response.status}: ${response.statusText} - ${errorText}`);
-        }
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        console.error(`❌ Health check attempt ${i + 1} failed:`, errorMessage);
-        
-        if (i === maxRetries - 1) {
-          console.error('💥 All health check attempts failed');
-          throw new Error(`Server không khả dụng: ${errorMessage}`);
-        }
-        
-        // Đợi trước khi retry, tăng dần thời gian
-        const waitTime = 2000 + (i * 2000); // 2s, 4s, 6s...
-        console.log(`⏳ Waiting ${waitTime}ms before retry...`);
-        await new Promise(resolve => setTimeout(resolve, waitTime));
-      }
-    }
-    return false;
-  }
+  async checkHealth(maxRetries = 2) {
+    for (let i = 0; i < maxRetries; i++) {
+      try {
+        console.log(`🏥 Health check (${i + 1}/${maxRetries})...`);
+        const res = await apiCall("/health", { method: "GET" }, 0).catch(() => null);
+        // Nếu res là null hoặc lỗi thì thử fallback tới API_BASE/health
+        if (res) {
+          console.log("✅ Health endpoint returned:", res);
+          return true;
+        }
+        // Fallback: ping API_BASE/health nếu API_BASE tồn tại
+        if (API_BASE) {
+          const url = API_BASE.replace(/\/$/, "") + "/health";
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 5000);
+          try {
+            const r = await fetch(url, { method: "GET", signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (r.ok) {
+              console.log("✅ Fallback health ok:", url);
+              return true;
+            }
+          } catch (e) {
+            clearTimeout(timeoutId);
+            // ignore, sẽ retry
+          }
+        }
+        throw new Error("No healthy response");
+      } catch (err) {
+        console.warn(`Health attempt ${i + 1} failed:`, err);
+        if (i === maxRetries - 1) {
+          console.error("💥 Server offline.");
+          return false;
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    return false;
+  },
 };
 
-// =================
-// NOTIFICATION HELPERS
-// =================
 
+// =================
+// 10. NOTIFICATION HELPERS
+// =================
 export const notificationHelpers = {
-  // Gửi thông báo khi hoàn thành bài học
-  sendLessonCompleted(lessonTitle: string) {
-    // Có thể tích hợp với notification system
-    console.log(`Hoàn thành bài học: ${lessonTitle}`);
-  },
+  sendLessonCompleted(lessonTitle: string) {
+    console.log(`Hoàn thành bài học: ${lessonTitle}`);
+  },
 
-  // Gửi thông báo khi có reply mới
-  sendNewReply(postTitle: string) {
-    console.log(`Có phản hồi mới trong bài viết: ${postTitle}`);
-  }
+  sendNewReply(postTitle: string) {
+    console.log(`Có phản hồi mới trong bài viết: ${postTitle}`);
+  }
 };

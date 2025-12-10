@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "deno.ns"],
+    "module": "esnext",
+    "target": "esnext",
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
+    "strict": true
+  },
+  "imports": {
+    "hono": "npm:hono@^3.12.9",
+    "hono/": "npm:hono@^3.12.9/",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.39.7",
+    "hono/jsx": "npm:hono@^3.12.9/jsx"
+  },
+  "tasks": {
+    "start": "deno run --allow-net --allow-env --allow-read --unstable-kv --unstable-fs --env index.tsx"
+  }
+}

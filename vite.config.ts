@@ -55,7 +55,14 @@
       outDir: 'build',
     },
     server: {
-      port: 3000,
-      open: true,
+      port: 5173,
+      strictPort: true,
+      proxy: {
+        "/api": {
+          target: "http://localhost:8787",
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ""),
+        },
+      },
     },
   });

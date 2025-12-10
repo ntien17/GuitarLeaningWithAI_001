@@ -1,0 +1,12 @@
+{
+    "deno.enable": false,
+    "deno.enablePaths": ["deno-server"],
+    "deno.disablePaths": ["src", "frontend"],
+    "editor.formatOnSave": true,
+    "eslint.validate": [
+    "javascript",
+    "typescript",
+    "typescriptreact"
+  ],
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

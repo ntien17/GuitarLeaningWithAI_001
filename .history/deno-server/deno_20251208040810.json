@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.window", "dom"],
+    "strict": true
+  },
+  "imports": {
+    "hono": "npm:hono@^4.3.1",
+    "hono/cors": "npm:hono/cors",
+    "hono/logger": "npm:hono/logger",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.48.0"
+  },
+  "tasks": {
+    "dev": "deno run --allow-env --allow-net --allow-read --env-file=../.envenv index.ts",
+    "check": "deno check index.ts"
+  }
+}

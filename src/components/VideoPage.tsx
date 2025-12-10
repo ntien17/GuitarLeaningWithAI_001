@@ -19,7 +19,7 @@ const videoLibrary = {
       views: "15.2K",
       rating: 4.8,
       thumbnail: "https://images.unsplash.com/photo-1510915361894-db8b60106cb1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxndWl0YXIlMjBwb3NpdGlvbiUyMGhvbGRpbmd8ZW58MXx8fHwxNzU3NjE0MDA1fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      videoUrl: "https://www.youtube.com/embed/F_KOPTZJcpM",
+      videoUrl: "https://hoanglanie205gmailcom.h5p.com/content/1292763717459732329/embed",
       chapters: [
         { time: "0:00", title: "Giới thiệu" },
         { time: "1:30", title: "Tư thế ngồi" },
@@ -58,7 +58,7 @@ const videoLibrary = {
       views: "18.9K",
       rating: 4.7,
       thumbnail: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxndWl0YXIlMjBzdHJ1bW1pbmclMjB0ZWNobmlxdWV8ZW58MXx8fHwxNzU3NjE0MDA3fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      videoUrl: "https://www.youtube.com/embed/D9ioyEvdggk",
+      videoUrl: "https://www.youtube.com/embed/D9ioyEvdggkhttps://hoanglanie205gmailcom.h5p.com/content/1292763717459732329/embed",
       chapters: [
         { time: "0:00", title: "Giới thiệu" },
         { time: "1:45", title: "Gảy xuống cơ bản" },

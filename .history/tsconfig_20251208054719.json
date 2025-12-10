@@ -1,0 +1,10 @@
+{
+    "include": ["src"],
+    "compilerOptions": {
+        "module": "esnext"
+    },
+    "exclude": [
+        "node_modules",
+        "deno-server/**"
+    ]
+}

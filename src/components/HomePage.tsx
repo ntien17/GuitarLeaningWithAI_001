@@ -8,9 +8,10 @@ interface HomePageProps {
   currentUser?: {
     name: string;
   };
+  onTabChange: (tab: string) => void;
 }
 
-export function HomePage({ currentUser }: HomePageProps) {
+export function HomePage({ currentUser, onTabChange }: HomePageProps) {
   return (
     <div className="p-6 space-y-6">
       {/* Welcome Section */}
@@ -49,47 +50,60 @@ export function HomePage({ currentUser }: HomePageProps) {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer">
-          <CardContent className="p-6 text-center">
-            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <BookOpen className="h-6 w-6 text-blue-600" />
-            </div>
-            <h3 className="font-medium text-gray-900">Tiếp tục Học</h3>
-            <p className="text-sm text-gray-600 mt-1">Lý thuyết Module 2</p>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer">
-          <CardContent className="p-6 text-center">
-            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Music className="h-6 w-6 text-green-600" />
-            </div>
-            <h3 className="font-medium text-gray-900">Buổi Luyện tập</h3>
-            <p className="text-sm text-gray-600 mt-1">Chuyển đổi Hợp âm</p>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer">
-          <CardContent className="p-6 text-center">
-            <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <BarChart3 className="h-6 w-6 text-orange-600" />
-            </div>
-            <h3 className="font-medium text-gray-900">Xem Tiến độ</h3>
-            <p className="text-sm text-gray-600 mt-1">Thống kê Tuần</p>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer">
-          <CardContent className="p-6 text-center">
-            <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Users className="h-6 w-6 text-purple-600" />
-            </div>
-            <h3 className="font-medium text-gray-900">Cộng đồng</h3>
-            <p className="text-sm text-gray-600 mt-1">Tham gia Thảo luận</p>
-          </CardContent>
-        </Card>
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+  <Card
+    className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer"
+    onClick={() => onTabChange("theory")}
+  >
+    <CardContent className="p-6 text-center">
+      <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
+        <BookOpen className="h-6 w-6 text-blue-600" />
       </div>
+      <h3 className="font-medium text-gray-900">Tiếp tục Học</h3>
+      <p className="text-sm text-gray-600 mt-1">Lý thuyết Module 2</p>
+    </CardContent>
+  </Card>
+
+  <Card
+    className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer"
+    onClick={() => onTabChange("practice")}
+  >
+    <CardContent className="p-6 text-center">
+      <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+        <Music className="h-6 w-6 text-green-600" />
+      </div>
+      <h3 className="font-medium text-gray-900">Buổi Luyện tập</h3>
+      <p className="text-sm text-gray-600 mt-1">Chuyển đổi Hợp âm</p>
+    </CardContent>
+  </Card>
+
+  <Card
+    className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer"
+    onClick={() => onTabChange("progress")}
+  >
+    <CardContent className="p-6 text-center">
+      <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-3">
+        <BarChart3 className="h-6 w-6 text-orange-600" />
+      </div>
+      <h3 className="font-medium text-gray-900">Xem Tiến độ</h3>
+      <p className="text-sm text-gray-600 mt-1">Thống kê Tuần</p>
+    </CardContent>
+  </Card>
+
+  <Card
+    className="shadow-lg border-0 hover:shadow-xl transition-shadow cursor-pointer"
+    onClick={() => onTabChange("forum")}
+  >
+    <CardContent className="p-6 text-center">
+      <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
+        <Users className="h-6 w-6 text-purple-600" />
+      </div>
+      <h3 className="font-medium text-gray-900">Cộng đồng</h3>
+      <p className="text-sm text-gray-600 mt-1">Tham gia Thảo luận</p>
+    </CardContent>
+  </Card>
+</div>
+
 
       {/* Current Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -123,10 +137,14 @@ export function HomePage({ currentUser }: HomePageProps) {
               <Progress value={0} className="w-full" />
             </div>
             
-            <Button className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700">
+            <Button
+              className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700"
+              onClick={() => onTabChange("theory")}
+            >
               Tiếp tục Học
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
+
           </CardContent>
         </Card>
 
