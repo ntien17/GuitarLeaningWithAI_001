@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "deno.ns"],
+    "module": "esnext",
+    "target": "esnext",
+    "jsx": "react",
+    "strict": true
+  },
+  "imports": {
+    "npm:hono": "npm:hono@^3.12.9",
+    "npm:hono/cors": "npm:hono@^3.12.9/cors",
+    "npm:hono/logger": "npm:hono@^3.12.9/logger",
+    "npm:@supabase/supabase-js": "npm:@supabase/supabase-js@^2.39.7"
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"]
+    }
+  },
+  // Quan trọng: Sử dụng Deno cho VS Code
+  "enable": true
+}

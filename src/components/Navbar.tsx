@@ -7,6 +7,7 @@ interface NavbarProps {
   currentUser?: {
     name: string;
     avatar?: string;
+    email?: string;
   };
   onLogout?: () => void;
   onTabChange?: (tab: string) => void;

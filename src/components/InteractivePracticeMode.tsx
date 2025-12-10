@@ -6,7 +6,7 @@ import { Progress } from './ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Play, Pause, RotateCcw, Volume2, Target, CheckCircle, XCircle, Award, TrendingUp } from 'lucide-react';
 import { audioEngine } from '../utils/audioEngine';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 
 // Định nghĩa các bài tập tương tác
 interface InteractiveExercise {

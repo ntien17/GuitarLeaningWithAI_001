@@ -1,3 +1,4 @@
+// src/App.tsx
 import { useState, useEffect } from "react";
 import { Navbar } from "./components/Navbar";
 import { Sidebar } from "./components/Sidebar";
@@ -12,33 +13,36 @@ import { NotificationProvider } from "./components/NotificationContext";
 import { Toaster } from "./components/ui/sonner";
 import { authAPI } from "./utils/api";
 import { toast } from "sonner";
+import type { Session } from "@supabase/supabase-js";
 
 interface User {
+  id: string;
   name: string;
   email: string;
+  avatarUrl?: string;
 }
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<User | null>(
-    null,
-  );
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState("home");
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   // Kiểm tra session khi app khởi động
   useEffect(() => {
     checkExistingSession();
+    
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkExistingSession = async () => {
     try {
-      // Add timeout to prevent hanging
-      const sessionPromise = authAPI.getSession();
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Session check timeout")),
-          10000,
-        ),
+      setIsCheckingAuth(true);
+
+      const sessionPromise = authAPI.getSession(); // Promise<Session | null>
+
+      // Timeout: sau 10s thì coi như không có session
+      const timeoutPromise = new Promise<Session | null>((resolve) =>
+        setTimeout(() => resolve(null), 10000)
       );
 
       const session = await Promise.race([
@@ -47,15 +51,19 @@ export default function App() {
       ]);
 
       if (session?.user) {
+        const meta = (session.user.user_metadata ||
+          {}) as { name?: string; avatar_url?: string };
+
         setCurrentUser({
-          name:
-            session.user.user_metadata?.name ||
-            session.user.email,
-          email: session.user.email,
+          id: session.user.id,
+          name: meta.name ?? session.user.email ?? "Người dùng",
+          email: session.user.email ?? "",
+          avatarUrl: meta.avatar_url,
         });
+
         console.log(
           "✅ Session restored for user:",
-          session.user.email,
+          session.user.email
         );
       } else {
         console.log("ℹ️ No existing session found");
@@ -64,7 +72,7 @@ export default function App() {
       console.error("Error checking session:", error);
       // Don't show error toast on session check failure
       console.log(
-        "⚠️ Session check failed, user will need to login",
+        "⚠️ Session check failed, user will need to login"
       );
     } finally {
       setIsCheckingAuth(false);
@@ -106,7 +114,12 @@ export default function App() {
   const renderContent = () => {
     switch (activeTab) {
       case "home":
-        return <HomePage currentUser={currentUser} />;
+        return (
+          <HomePage
+            currentUser={currentUser}
+            onTabChange={setActiveTab}
+          />
+        );
       case "theory":
         return <TheoryPage />;
       case "practice":
@@ -118,7 +131,12 @@ export default function App() {
       case "forum":
         return <ForumPage />;
       default:
-        return <HomePage currentUser={currentUser} />;
+        return (
+          <HomePage
+            currentUser={currentUser}
+            onTabChange={setActiveTab}
+          />
+        );
     }
   };
 
@@ -152,3 +170,4 @@ export default function App() {
     </NotificationProvider>
   );
 }
+// src/utils/api.ts
